@@ -8,7 +8,11 @@
     "source": "Facebook",
     "title": "Foreshore Residences - CCC Diperoleh",
     "mast": "Facebook",
-    "tone": "ink"
+    "tone": "ink",
+    "image": {
+      "src": "/images/uploads/news/2026-11-29-foreshore-residences-ccc-obtained-mx1f58k5.jpg",
+      "alt": "Foreshore Residences - CCC Obtained"
+    }
   },
   "en": {
     "date": "2026-11-29",
@@ -19,7 +23,11 @@
     "source": "Facebook",
     "title": "Foreshore Residences - CCC Obtained",
     "mast": "Facebook",
-    "tone": "ink"
+    "tone": "ink",
+    "image": {
+      "src": "/images/uploads/news/2026-11-29-foreshore-residences-ccc-obtained-mx1f58k5.jpg",
+      "alt": "Foreshore Residences - CCC Obtained"
+    }
   },
   "zh": {
     "date": "2026-11-29",
@@ -30,6 +38,10 @@
     "source": "Facebook",
     "title": "七条路市中心公寓 - 完工证书已获批准",
     "mast": "Facebook",
-    "tone": "ink"
+    "tone": "ink",
+    "image": {
+      "src": "/images/uploads/news/2026-11-29-foreshore-residences-ccc-obtained-mx1f58k5.jpg",
+      "alt": "Foreshore Residences - CCC Obtained"
+    }
   }
 }
