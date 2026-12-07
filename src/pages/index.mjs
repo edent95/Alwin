@@ -1,6 +1,6 @@
 // 首页。内容:content/site.json、content/home.json、content/views/*.json、content/news/*.json
-import { T, v, esc, link, join, dmy, rich, ARROW } from '../h.mjs';
-import { head, masthead, footer } from '../layout.mjs';
+import { T, v, esc, link, join, dmy, rich, ARROW, lang, imgSrc } from '../h.mjs';
+import { head, masthead, footer, urlFor } from '../layout.mjs';
 import { viewHref, teaserOf } from './view.mjs';
 
 const HIBISCUS = '<svg class="hibiscus" viewBox="-12 -12 24 24" aria-hidden="true" focusable="false"><g fill="currentColor"><ellipse cx="0" cy="-6" rx="4.8" ry="6.4" transform="rotate(0)"/><ellipse cx="0" cy="-6" rx="4.8" ry="6.4" transform="rotate(72)"/><ellipse cx="0" cy="-6" rx="4.8" ry="6.4" transform="rotate(144)"/><ellipse cx="0" cy="-6" rx="4.8" ry="6.4" transform="rotate(216)"/><ellipse cx="0" cy="-6" rx="4.8" ry="6.4" transform="rotate(288)"/></g><circle r="2.2" class="hib-eye"/><path d="M0 0 L3.5 -8.5" class="hib-st"/><circle cx="3.5" cy="-8.5" r="1.3" class="hib-tip"/></svg>';
@@ -11,7 +11,7 @@ const jsonLd = (site, seo) => {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'WebSite', '@id': `${url}#website`, url, name: v(site.full_name), inLanguage: ['ms', 'en', 'zh'], about: { '@id': `${url}#person` } },
-      { '@type': 'ProfilePage', '@id': `${url}#profile`, url, name: v(seo.title), isPartOf: { '@id': `${url}#website` }, mainEntity: { '@id': `${url}#person` } },
+      { '@type': 'ProfilePage', '@id': `${urlFor('')}#profile`, url: urlFor(''), inLanguage: lang(), name: v(seo.title), isPartOf: { '@id': `${url}#website` }, mainEntity: { '@id': `${url}#person` } },
       {
         '@type': 'Person', '@id': `${url}#person`, name: v(site.full_name),
         alternateName: [v(site.name_zh), v(site.name)],
@@ -36,7 +36,7 @@ const when = (x) => {
 };
 const abs = (p) => `https://alwinlim.com/${String(v(p)).replace(/^\//, '')}`;
 
-const img = (i, attrs = '') => `<img src="${esc(v(i.src))}" alt="${esc(v(i.alt))}"${i.w ? ` width="${i.w}" height="${i.h}"` : ''}${attrs}>`;
+const img = (i, attrs = '', sizes) => `<img ${imgSrc(i.src, sizes, i.w)} alt="${esc(v(i.alt))}"${i.w ? ` width="${i.w}" height="${i.h}"` : ''}${attrs}>`;
 
 const hero = (h) => `  <!-- HERO -->
   <section class="hero" id="top">
@@ -54,17 +54,17 @@ ${h.team?.logo?.src ? `        <a class="kicker kicker-team" ${link(h.team.url)}
         </h1>
         <p class="role reveal"${T(h.role)}</p>
         <div class="actions reveal">
-${join(h.buttons, (b) => `          <a href="${esc(v(b.href))}" class="btn${v(b.style) === 'line' ? ' btn-line' : ''}"${T(b.label)}</a>`)}
+${join(h.buttons, (b) => `          <a ${link(b.href)} class="btn${v(b.style) === 'line' ? ' btn-line' : ''}"${T(b.label)}</a>`)}
         </div>
       </div>
       <figure class="hero-photo">
-        ${img(h.photo, ' fetchpriority="high"')}
+        ${img(h.photo, ' fetchpriority="high"', '(max-width: 900px) 86vw, 460px')}
       </figure>
     </div>
 
     <div class="wrap">
       <dl class="stats">
-${join(h.stats, (s) => `        <div>${s.logo?.src ? img(s.logo).replace('<img ', '<img class="stat-logo" ') : ''}<dt${T(s.value)}</dt><dd${T(s.label)}</dd></div>`)}
+${join(h.stats, (s) => `        <div><dt>${s.logo?.src ? img(s.logo).replace('<img ', '<img class="stat-logo" ') : ''}<span${T(s.value)}</span></dt><dd${T(s.label)}</dd></div>`)}
       </dl>
     </div>
   </section>`;
@@ -72,7 +72,7 @@ ${join(h.stats, (s) => `        <div>${s.logo?.src ? img(s.logo).replace('<img '
 const stance = (s) => `  <!-- STANCE -->
   <section class="stance" id="stance">
     <div class="wrap">
-      <p class="label"${T(s.label)}</p>
+      <h2 class="label"${T(s.label)}</h2>
       <blockquote class="pull reveal">
         <p${T(s.quote)}</p>
         <footer>
@@ -93,7 +93,7 @@ ${join(s.planks, (p, i) => `        <article class="plank reveal">
 
 const views = (sec, items, site, art) => {
   const catLabel = Object.fromEntries(sec.cats.map((c) => [v(c.key), c.label]));
-  return `  <!-- VIEWS:Alwin 自己的时事评论 / 发言,一张卡一篇,点开是文章页 /views/<名>.html(src/pages/view.mjs)。内容在 content/views/ -->
+  return `  <!-- VIEWS:Alwin 自己的时事评论 / 发言,一张卡一篇,点开是文章页 /views/<网址名>(src/pages/view.mjs)。内容在 content/views/ -->
   <section class="views" id="views">
     <div class="wrap">
       <div class="section-head">
@@ -165,7 +165,7 @@ const projects = (p) => `  <!-- PROJECTS(新盘):卡片由 projects.js(scripts/z
     </div>
   </section>`;
 
-const listings = (l) => `  <!-- LISTINGS(房源):卡片由 listings.js(scripts/zeon-projects.py 从 Zeon 经纪页生成)渲染进 #listing-grid -->
+const listings = (l, wa) => `  <!-- LISTINGS(房源):卡片由 listings.js(scripts/zeon-projects.py 从 Zeon 经纪页生成)渲染进 #listing-grid;卡片点开也是 Alwin 的 WhatsApp(号码同新盘 projects.whatsapp,用户 2026-11-27 要的),不是 Zeon 网站 -->
   <section class="projects listings" id="listings">
     <div class="wrap">
       <div class="section-head projects-head">
@@ -178,7 +178,7 @@ const listings = (l) => `  <!-- LISTINGS(房源):卡片由 listings.js(scripts/z
       <div class="chips" role="group" aria-label="Jenis" data-filter="#listing-grid">
 ${join(['all', 'sale', 'rent', 'commercial'], (k, i) => `        <button type="button" data-cat="${k}" aria-pressed="${i === 0}"${T(l.chips[k])}</button>`)}
       </div>
-      <div class="project-grid" id="listing-grid"></div>
+      <div class="project-grid" id="listing-grid" data-wa="${esc(v(wa))}"></div>
       <div class="projects-foot">
         <button type="button" class="btn btn-line" id="listing-more"${T(l.more)}</button>
         <a class="job-link-inline" href="https://www.zeonproperties.com.my/find-agent/alwin-lim-38297" target="_blank" rel="noopener"><span${T(l.all)}</span> ${ARROW}</a>
@@ -223,9 +223,8 @@ export default function renderIndex({ site, home, views: viewItems, news: newsIt
   <meta property="og:site_name" content="${esc(v(site.full_name))}">
   <meta property="og:title" content="${esc(v(seo.title))}">
   <meta property="og:description" content="${esc(v(seo.og_description))}">
-  <meta property="og:url" content="https://alwinlim.com/">
+  <meta property="og:url" content="${urlFor('')}">
   <meta property="og:image" content="${esc(abs(seo.image))}">
-  <meta property="og:locale" content="ms_MY">
 `;
   return `${head({ title: seo.title, description: seo.description, path: '', extra: og + jsonLd(site, seo).replace(/^/, '') })}
 <body>
@@ -243,7 +242,7 @@ ${journey(home.journey)}
 
 ${projects(home.projects)}
 
-${listings(home.listings)}
+${listings(home.listings, home.projects.whatsapp)}
 
 ${news(home.news, newsItems, site)}
 </main>

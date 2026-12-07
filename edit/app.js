@@ -4,7 +4,15 @@
   const app = document.getElementById('app');
   const LANGS = ['zh', 'en', 'ms'];
   const LN = { zh: '中文', en: 'English', ms: 'Bahasa' };
-  const CJK = /[㐀-鿿豈-﫿]/;
+  const CJK = /[㐀-鿿豈-﫿　-〿＀-￯]/; // 和 scripts/build.mjs 的检查一致:全角标点也算中文
+  // 马来文 / 英文里的全角标点(从中文原文带过来的 ：，（）等)换成半角,不然构建检查会当成中文拦下
+  const HALF = { '。': '. ', '、': ', ', '「': '“', '」': '”', '『': '“', '』': '”', '【': '[', '】': ']', '《': '“', '》': '”', '　': ' ' };
+  const halfPunct = (s) => String(s)
+    .replace(/[\uFF01-\uFF5E]/g, (c) => { const a = String.fromCharCode(c.charCodeAt(0) - 0xFEE0); return /[,:;!?]/.test(a) ? a + ' ' : /[(]/.test(a) ? ' (' : a; })
+    .replace(/[。、「」『』【】《》　]/g, (c) => HALF[c])
+    .replace(/ {2,}/g, ' ').replace(/ +(\n|$)/g, '$1').replace(/\( +/g, '(').replace(/(^|\n) +/g, '$1');
+  const halfDeep = (x) => (typeof x === 'string' ? halfPunct(x) : Array.isArray(x) ? x.map(halfDeep)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, halfDeep(v)])) : x);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const today = () => new Date().toISOString().slice(0, 10);
@@ -12,6 +20,16 @@
   const set = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); let a = o; for (const k of ks) a = a[k] ??= {}; a[last] = v; };
   const fmtDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return d ? `${y} 年 ${+m} 月 ${+d} 日` : `${y} 年 ${+m} 月`; };
   const slug = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'item';
+  // 观点的网址名(文件名去掉日期就是网址 /views/<网址名>):按整词截到 60 字以内,去掉开头结尾的虚词,不会截出半个词
+  const STOP = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'is', 'are', 'be', 'must', 'then', 'but', 'with', 'by', 'at', 'it', 'its', 'not']);
+  const wordSlug = (s, max = 60) => {
+    const w = String(s).toLowerCase().normalize('NFKD').replace(/[\u2019']/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+    const out = [];
+    for (const x of w) { if ([...out, x].join('-').length > max) break; out.push(x); }
+    while (out.length > 1 && STOP.has(out[out.length - 1])) out.pop();
+    while (out.length > 1 && STOP.has(out[0])) out.shift();
+    return out.join('-') || 'item';
+  };
   // 中文里跟在汉字后面的半角标点换成全角(网站的检查会拦半角)
   const zhPunct = (s) => String(s).replace(/([\u3400-\u9fff\uf900-\ufaff\u300d\u300f\uff09\u201d])\s*([,;:!?])/g, (_, a, p) => a + { ',': '\uff0c', ';': '\uff1b', ':': '\uff1a', '!': '\uff01', '?': '\uff1f' }[p]);
 
@@ -281,6 +299,7 @@
   const strip = (x) => (Array.isArray(x) ? x.map(strip) : x && typeof x === 'object'
     ? Object.fromEntries(Object.entries(x).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, strip(v)])) : x);
   async function publish(F) {
+    for (const l of ['en', 'ms']) F.tr[l] = halfDeep(F.tr[l]);
     // 发布前最后检查：马来文 / 英文里不能有中文
     const bad = ['en', 'ms'].flatMap((l) => Object.entries(F.tr[l]).filter(([, v]) => CJK.test(v || '')).map(([k]) => `${LN[l]}的「${F.labelOf?.(k) || k}」`));
     if (bad.length) { sheet(`<h3>还有中文没翻译</h3><p class="muted">${esc(bad.join('、'))}里还有中文字。网站的英文 / 马来文版不能出现中文，请在下面「自己改一下」里改掉。</p>`, null, '知道了'); return; }
@@ -351,7 +370,7 @@
         return [l, base];
       })),
       preview: PREVIEW.news,
-      message: entry ? `content: 修改新闻「${D.title}」（简易后台）` : `content: 新增新闻「${D.title}」（简易后台）`,
+      get message() { return entry ? `content: 修改新闻「${D.title}」（简易后台）` : `content: 新增新闻「${D.title}」（简易后台）`; },
       liveUrl: '/#news',
       assignPaths: () => { if (F.upload && !D.noImage && D.image === F.upload.url) F.imgPath = `/images/uploads/news/${D.date}-${slug(F.tr.en.title)}-${Date.now().toString(36)}.jpg`; },
       uploads: () => (F.imgPath && F.upload && !D.noImage && D.image === F.upload.url ? [{ path: F.imgPath, blob: F.upload.blob }] : []),
@@ -449,14 +468,14 @@
         return [l, base];
       })),
       preview: PREVIEW.view,
-      message: entry ? `content: 修改观点「${D.title}」（简易后台）` : `content: 新增观点「${D.title}」（简易后台）`,
+      get message() { return entry ? `content: 修改观点「${D.title}」（简易后台）` : `content: 新增观点「${D.title}」（简易后台）`; },
       liveUrl: '/#views',
-      fileFor: () => `content/views/${D.date}-${slug(F.tr.en.title)}.json`,
+      fileFor: () => `content/views/${D.date}-${wordSlug(F.tr.en.title)}.json`,
       assignPaths: () => {
         const base = `/images/uploads/views/${D.date}-${slug(F.tr.en.title)}`;
         if (F.upload && D.image === F.upload.url) F.imgPath = `${base}-${Date.now().toString(36)}.jpg`;
         F.bodyUps = assignBodyImages(F.tr, 'body', base);
-        F.liveUrl = `/views/${(F.file || F.fileFor()).split('/').pop().replace(/\.json$/, '')}.html`;
+        F.liveUrl = `/views/${(F.file || F.fileFor()).split('/').pop().replace(/\.json$/, '').replace(/^\d{4}-\d{2}-\d{2}-/, '')}`;
       },
       uploads: () => [...(F.imgPath && F.upload && D.image === F.upload.url ? [{ path: F.imgPath, blob: F.upload.blob }] : []), ...(F.bodyUps || [])],
     };
@@ -515,8 +534,8 @@
         }));
       },
       preview: PREVIEW.album,
-      message: entry ? `content: 修改相册「${D.title}」（简易后台）` : `content: 新增相册「${D.title}」（简易后台）`,
-      liveUrl: '/gallery.html',
+      get message() { return entry ? `content: 修改相册「${D.title}」（简易后台）` : `content: 新增相册「${D.title}」（简易后台）`; },
+      liveUrl: '/gallery',
       fileFor: () => `content/gallery/${slug(F.tr.en.title)}-${D.date.slice(0, 4)}.json`,
       assignPaths: () => {
         const id = d?.en.id || `${slug(F.tr.en.title)}-${D.date.slice(0, 4)}`; const stamp = Date.now().toString(36);
@@ -639,7 +658,7 @@
         return [l, base];
       })),
       message: `content: 修改「${sec.title}」（简易后台）`,
-      liveUrl: sec.file === 'about' ? '/about.html' : '/',
+      liveUrl: sec.file === 'about' ? '/about' : '/',
     };
     items.forEach((it) => { it._key = it._i; });
     // 原文 key 用原来的序号；新加的项给一个新号
